@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnBisibi - Belajar Bahasa Isyarat</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: linear-gradient(to bottom, #f0f8ff, #e6e6fa); }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .login { display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .login form { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .login input { display: block; margin: 10px 0; padding: 10px; width: 100%; }
+        .login button { padding: 10px; width: 100%; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .main { display: none; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 10px; margin-bottom: 20px; }
+        .stars { display: flex; }
+        .star { font-size: 30px; color: gold; margin: 0 5px; }
+        .star.empty { color: gray; }
+        .profile { background: white; padding: 10px; border-radius: 10px; }
+        .levels { display: flex; flex-wrap: wrap; justify-content: center; }
+        .level { width: 80px; height: 80px; background: #ff69b4; margin: 10px; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-weight: bold; cursor: pointer; position: relative; }
+        .level.locked { background: gray; cursor: not-allowed; }
+        .level.completed { background: green; }
+        .question { background: white; padding: 20px; border-radius: 10px; margin: 20px; display: none; }
+        .question img { width: 100px; height: 100px; }
+        .options { display: flex; flex-wrap: wrap; justify-content: center; }
+        .option { margin: 10px; padding: 10px; background: #f0f0f0; border-radius: 5px; cursor: pointer; min-width: 100px; text-align: center; }
+        .option.correct { background: green; }
+        .option.wrong { background: red; }
+        .timer { color: red; font-weight: bold; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="login">
+            <form id="loginForm">
+                <h2>Login ke LearnBisibi</h2>
+                <input type="text" id="username" placeholder="Nama Pengguna" required>
+                <input type="password" id="password" placeholder="Password" required>
+                <button type="submit">Login</button>
+            </form>
+        </div>
+        <div class="main" id="main">
+            <div class="header">
+                <div class="stars" id="stars"></div>
+                <div class="timer" id="timer"></div>
+                <div class="profile">
+                    <h3>Profil</h3>
+                    <p>Nama: <span id="userName"></span></p>
+                    <p>XP: <span id="userXP">0</span></p>
+                    <p>Level: <span id="userLevel">1</span></p>
+                </div>
+            </div>
+            <div class="levels" id="levels"></div>
+            <div class="question" id="question">
+                <h3 id="questionText"></h3>
+                <div id="questionVisual"></div>
+                <div class="options" id="options"></div>
+                <button id="nextBtn" style="display: none; margin-top: 20px;">Lanjut</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const main = document.getElementById('main');
+        const starsEl = document.getElementById('stars');
+        const timerEl = document.getElementById('timer');
+        const userNameEl = document.getElementById('userName');
+        const userXPEl = document.getElementById('userXP');
+        const userLevelEl = document.getElementById('userLevel');
+        const levelsEl = document.getElementById('levels');
+        const questionEl = document.getElementById('question');
+        const questionText = document.getElementById('questionText');
+        const questionVisual = document.getElementById('questionVisual');
+        const optionsEl = document.getElementById('options');
+        const nextBtn = document.getElementById('nextBtn');
+
+        let currentUser = null;
+        let currentLevel = 1;
+        let currentQuestion = 0;
+        let lives = 5;
+        let xp = 0;
+        let timerInterval = null;
+
+        // Data level (hanya 3 level pertama dimainkan, tampilkan sampai 10)
+        const levels = [
+            { questions: generateQuestions(1) },
+            { questions: generateQuestions(2) },
+            { questions: generateQuestions(3) },
+            // Level 4-10 dikunci (tidak ada data)
+        ];
+
+        function generateQuestions(level) {
+            const baseQuestions = [
+                { text: "Apa huruf ini?", visual: "🤟 (Jari telunjuk dan jempol membentuk L)", options: ["A", "B", "L"], correct: "L" },
+                { text: "Apa kata ini?", visual: "👋 (Gelombang tangan)", options: ["Halo", "Selamat", "Terima Kasih"], correct: "Halo" },
+                { text: "Apa huruf ini?", visual: "✌️ (Dua jari)", options: ["V", "W", "X"], correct: "V" },
+                { text: "Apa kata ini?", visual: "👍 (Jempol naik)", options: ["Baik", "Buruk", "Sedang"], correct: "Baik" },
+                { text: "Apa huruf ini?", visual: "👌 (O dengan jari)", options: ["O", "C", "D"], correct: "O" },
+                { text: "Apa kata ini?", visual: "🙏 (Tangan bersatu)", options: ["Terima Kasih", "Maaf", "Tolong"], correct: "Terima Kasih" },
+                { text: "Apa huruf ini?", visual: "🤘 (Dua jari bawah)", options: ["M", "N", "P"], correct: "M" },
+                { text: "Apa kata ini?", visual: "👋 (Gelombang)", options: ["Selamat Tinggal", "Halo", "Ya"], correct: "Selamat Tinggal" },
+                { text: "Apa huruf ini?", visual: "🖕 (Jari tengah)", options: ["F", "G", "H"], correct: "F" },
+                { text: "Apa kata ini?", visual: "🤝 (Jabat tangan)", options: ["Persahabatan", "Musuh", "Salam"], correct: "Persahabatan" },
+                { text: "Apa huruf ini?", visual: "👈 (Jari kiri)", options: ["I", "J", "K"], correct: "I" },
+                { text: "Apa kata ini?", visual: "😊 (Senyum)", options: ["Senang", "Sedih", "Marah"], correct: "Senang" },
+                { text: "Apa huruf ini?", visual: "👉 (Jari kanan)", options: ["R", "S", "T"], correct: "R" },
+                { text: "Apa kata ini?", visual: "😢 (Air mata)", options: ["Sedih", "Senang", "Tertawa"], correct: "Sedih" },
+                { text: "Apa huruf ini?", visual: "✋ (Tangan terbuka)", options: ["U", "V", "W"], correct: "U" }
+            ];
+            return baseQuestions.slice(0, 10 + level * 2); // 10-15 pertanyaan per level
+        }
+
+        function loadUserData(username) {
+            const data = JSON.parse(localStorage.getItem(username) || '{}');
+            currentUser = username;
+            currentLevel = data.level || 1;
+            lives = data.lives || 5;
+            xp = data.xp || 0;
+            const lastRefill = data.lastRefill || Date.now();
+            refillLives(lastRefill);
+        }
+
+        function saveUserData() {
+            const data = { level: currentLevel, lives, xp, lastRefill: Date.now() };
+            localStorage.setItem(currentUser, JSON.stringify(data));
+        }
+
+        function refillLives(lastRefill) {
+            const now = Date.now();
+            const timePassed = Math.floor((now - lastRefill) / (30 * 60 * 1000)); // 30 menit per bintang
+            lives = Math.min(5, lives + timePassed);
+            if (lives < 5) {
+                timerInterval = setInterval(() => {
+                    const remaining = 30 * 60 * 1000 - (Date.now() - lastRefill) % (30 * 60 * 1000);
+                    timerEl.textContent = `Tunggu ${Math.ceil(remaining / 60000)} menit untuk isi ulang bintang.`;
+                    if (remaining <= 0) {
+                        lives = Math.min(5, lives + 1);
+                        updateStars();
+                        saveUserData();
+                        if (lives === 5) clearInterval(timerInterval);
+                    }
+                }, 1000);
+            }
+        }
+
+        function updateStars() {
+            starsEl.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const star = document.createElement('div');
+                star.className = 'star ' + (i < lives ? '' : 'empty');
+                star.textContent = '★';
+                starsEl.appendChild(star);
+            }
+        }
+
+        function renderLevels() {
+            levelsEl.innerHTML = '';
+            for (let i = 1; i <= 10; i++) {
+                const levelEl = document.createElement('div');
+                levelEl.className = 'level';
+                if (i < currentLevel) levelEl.classList.add('completed');
+                else if (i > currentLevel) levelEl.classList.add('locked');
+                levelEl.textContent = i;
+                if (i <= 3) levelEl.addEventListener('click', () => startLevel(i));
+                levelsEl.appendChild(levelEl);
+            }
+        }
+
+        function startLevel(level) {
+            if (level > currentLevel) return;
+            currentLevel = level;
+            currentQuestion = 0;
+            levelsEl.style.display = 'none'; // Sembunyikan tampilan level saat masuk pertanyaan
+            questionEl.style.display = 'block';
+            showQuestion();
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function showQuestion() {
+            const q = levels[currentLevel - 1].questions[currentQuestion];
+            questionText.textContent = q.text;
+            questionVisual.innerHTML = `<p>${q.visual}</p>`;
+            optionsEl.innerHTML = '';
+            const shuffledOptions = shuffleArray([...q.options]); // Acak posisi jawaban
+            shuffledOptions.forEach(option => {
+                const optEl = document.createElement('div');
+                optEl.className = 'option';
+                optEl.textContent = option;
+                optEl.addEventListener('click', () => checkAnswer(option, q.correct));
+                optionsEl.appendChild(optEl);
+            });
+            nextBtn.style.display = 'none';
+        }
+
+        function checkAnswer(selected, correct) {
+            const options = document.querySelectorAll('.option');
+            options.forEach(opt => {
+                if (opt.textContent === correct) opt.classList.add('correct');
+                else if (opt.textContent === selected && selected !== correct) opt.classList.add('wrong');
+            });
+            if (selected === correct) {
+                xp += 10;
+                userXPEl.textContent = xp;
+                nextBtn.style.display = 'block';
+                nextBtn.onclick = () => nextQuestion();
+            } else {
+                lives--;
+                updateStars();
+                if (lives === 0) {
+                    alert('Nyawa habis! Tunggu untuk isi ulang.');
+                    questionEl.style.display = 'none';
+                    levelsEl.style.display = 'flex'; // Tampilkan kembali level jika nyawa habis
+                } else {
+                    setTimeout(() => showQuestion(), 2000);
+                }
+            }
+            saveUserData();
+        }
+
+        function nextQuestion() {
+            currentQuestion++;
+            if (currentQuestion >= levels[currentLevel - 1].questions.length) {
+                alert('Level selesai! Lanjut ke level berikutnya.');
+                currentLevel++;
+                userLevelEl.textContent = currentLevel;
+                renderLevels();
+                questionEl.style.display = 'none';
+                levelsEl.style.display = 'flex'; // Tampilkan kembali level setelah selesai
+            } else {
+                showQuestion();
+            }
+            saveUserData();
+        }
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            loadUserData(username);
+            userNameEl.textContent = username;
+            userXPEl.textContent = xp;
+            userLevelEl.textContent = currentLevel;
+            updateStars();
+            renderLevels();
+            document.querySelector('.login').style.display = 'none';
+            main.style.display = 'block';
+        });
+    </script>
+</body>
+</html>
